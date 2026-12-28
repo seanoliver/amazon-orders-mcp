@@ -116,22 +116,37 @@ def main() -> None:
             c for c in all_cookies if c["domain"] and "amazon.com" in c["domain"]
         ]
 
-        # Convert to the flat {name: value} dict format amazon-orders expects
-        flat_dict = {c["name"]: c["value"] for c in amazon_cookies}
+        # amazon-orders 6.x jar format: a list of cookies that keep their
+        # domain/path/secure/expires. (A flat {name: value} dict still loads,
+        # but loses the domain, so cookies may not be sent to every host.)
+        jar = [
+            {
+                "name": c["name"],
+                "value": c["value"],
+                "domain": c["domain"],
+                "path": c.get("path", "/"),
+                "secure": bool(c.get("secure", False)),
+                "expires": c.get("expires", -1),
+            }
+            for c in amazon_cookies
+        ]
 
         # Write to the cookie jar
         COOKIE_JAR_PATH.parent.mkdir(parents=True, exist_ok=True)
-        COOKIE_JAR_PATH.write_text(json.dumps(flat_dict))
+        COOKIE_JAR_PATH.write_text(json.dumps(jar))
         COOKIE_JAR_PATH.chmod(0o600)
 
-        print(f"✅ Wrote {len(flat_dict)} cookies to {COOKIE_JAR_PATH}")
-        print(f"   Cookie names: {', '.join(sorted(flat_dict.keys()))}")
+        print(f"✅ Wrote {len(jar)} cookies to {COOKIE_JAR_PATH}")
+        print(f"   Cookie names: {', '.join(sorted({c['name'] for c in jar}))}")
 
         browser.close()
 
     # Verify by doing a quick API call
-    print("\n🧪 Testing cookies by fetching last 30 days of transactions...")
+    # Transactions and orders use different Amazon pages, and orders can demand
+    # a fresh sign-in even when transactions work, so test both.
+    print("\n🧪 Testing cookies (transactions + orders, last 30 days)...")
     try:
+        from amazonorders.orders import AmazonOrders
         from amazonorders.transactions import AmazonTransactions
 
         from amazon_orders_mcp.client import build_session, ensure_authenticated
@@ -139,10 +154,19 @@ def main() -> None:
         session = build_session()
         ensure_authenticated(session)
         txns = AmazonTransactions(session).get_transactions(days=30)
-        print(f"✅ Retrieved {len(txns)} transactions from the last 30 days")
+        print(f"✅ Retrieved {len(txns)} transactions")
     except Exception as e:
-        print(f"⚠️  Test fetch failed: {type(e).__name__}: {e}")
+        print(f"⚠️  Transactions test failed: {type(e).__name__}: {e}")
         print("   Cookies were saved but may not be valid.")
+        return
+
+    try:
+        orders = AmazonOrders(session).get_orders(time_filter="last30")
+        print(f"✅ Retrieved {len(orders)} orders")
+    except Exception as e:
+        print(f"⚠️  Orders test failed: {type(e).__name__}: {e}")
+        print("   Transactions work, but Amazon wants a fresh sign-in for orders.")
+        print("   Re-run this script and sign in again, then re-test.")
         return
 
     print("\n🎉 Cookie capture complete! The MCP server is ready to use.")

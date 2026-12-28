@@ -252,7 +252,8 @@ class TestRunBlocking:
         payload = json.loads(result)
         assert payload["action_required"] == "run_cookie_capture"
         assert "cookie_capture.py" in payload["error"]
-        assert payload["exception_type"] == "AmazonOrdersAuthError"
+        # In amazon-orders 6.x this is an alias whose class name differs.
+        assert payload["exception_type"] == AmazonOrdersAuthError.__name__
         assert payload["underlying_error"] == "session expired"
 
     def test_generic_exception(self):

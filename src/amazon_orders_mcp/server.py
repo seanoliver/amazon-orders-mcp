@@ -206,7 +206,7 @@ def _blocking_get_order_history(
     ensure_authenticated(session)
     amazon_orders = AmazonOrders(session)
 
-    orders = amazon_orders.get_order_history(
+    orders = amazon_orders.get_orders(
         year=year,
         start_index=start_index,
         full_details=full_details,
