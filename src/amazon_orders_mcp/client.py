@@ -13,8 +13,9 @@ import functools
 import logging
 from typing import Any, Optional
 
+from amazonauth.session import IODefault
 from amazonorders.conf import AmazonOrdersConfig
-from amazonorders.session import AmazonSession, IODefault
+from amazonorders.session import AmazonSession
 
 from amazon_orders_mcp.secure_session import (
     COOKIE_JAR_PATH,
@@ -72,9 +73,9 @@ class NonInteractiveAuthRequired(RuntimeError):
 class NonInteractiveIO(IODefault):
     """IODefault subclass that refuses to prompt — fails fast instead."""
 
-    def prompt(self, message: str, type: Optional[type] = None, **kwargs: Any) -> Any:
+    def prompt(self, msg: str, type: Optional[Any] = None, **kwargs: Any) -> Any:
         raise NonInteractiveAuthRequired(
-            f"Amazon requires interactive input ({message!r}). "
+            f"Amazon requires interactive input ({msg!r}). "
             "Cookies may be expired — run `uv run python cookie_capture.py` "
             "to capture a fresh session."
         )
